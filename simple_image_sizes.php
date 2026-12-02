@@ -55,6 +55,8 @@ add_action( 'plugins_loaded', __NAMESPACE__ . '\\init_sis' );
 function init_sis(): void {
 	$image_size_definition = new ImageSizeDefinition();
 	new Main( $image_size_definition );
+	new Settings( $image_size_definition );
+	new Abilities( $image_size_definition );
 
 	if ( is_admin() ) {
 		new Admin\Main( $image_size_definition );

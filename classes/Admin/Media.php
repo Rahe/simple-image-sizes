@@ -273,9 +273,6 @@ class Media {
 			);
 		}
 
-		// Register the setting for media option page.
-		register_setting( 'media', SIS_OPTION );
-
 		// Add the button.
 		add_settings_field(
 			'add_size_button',
