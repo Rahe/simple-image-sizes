@@ -1,6 +1,5 @@
 <?php
-// Get the sizes.
-global $_wp_additional_image_sizes, $_wp_post_type_features;
+/** @var \Rahe\Simple_Image_Sizes\ImageSizeDefinition $sis_size_definition Provided by the media controller. */
 ?>
 <input type="hidden" class="addSize" value='<?php echo wp_create_nonce( 'add_size' ); ?>'/>
 <input type="hidden" class="regen" value='<?php echo wp_create_nonce( 'regen' ); ?>'/>
@@ -23,26 +22,15 @@ global $_wp_additional_image_sizes, $_wp_post_type_features;
 			<tbody>
 			<?php
 			// Display the sizes in the array.
-			foreach ( get_intermediate_image_sizes() as $s ) :
+			foreach ( wp_get_registered_image_subsizes() as $s => $size ) :
 				// Don't make or numeric sizes that appear.
-				if ( is_integer( $s ) ) {
+				if ( is_int( $s ) ) {
 					continue;
 				}
 
-				// Set width.
-				$width = isset( $_wp_additional_image_sizes[ $s ]['width'] ) ? intval( $_wp_additional_image_sizes[ $s ]['width'] ) : get_option( "{$s}_size_w" );
-
-				// Set height
-				$height = isset( $_wp_additional_image_sizes[ $s ]['height'] ) ? intval( $_wp_additional_image_sizes[ $s ]['height'] ) : get_option( "{$s}_size_h" );
-
-				//Set crop
-				$crop = isset( $_wp_additional_image_sizes[ $s ]['crop'] ) ? $_wp_additional_image_sizes[ $s ]['crop'] : get_option( "{$s}_crop" );
-
-				if ( is_numeric( $crop ) || is_bool( $crop ) || is_string( $crop ) ) {
-					$crop = absint( $crop ) > 0 ? __( 'Yes', 'simple-image-sizes' ) : __( 'No', 'simple-image-sizes' );
-				} else {
-					$crop = \Rahe\Simple_Image_Sizes\Admin\Main::get_crop_position_label( implode( '_', $crop ) );
-				}
+				$width  = $size['width'];
+				$height = $size['height'];
+				$crop   = $sis_size_definition->crop_label( $size['crop'] );
 
 				?>
 				<tr id="sis-<?php echo esc_attr( $s ); ?>">
@@ -60,7 +48,7 @@ global $_wp_additional_image_sizes, $_wp_post_type_features;
 						<label for="<?php echo esc_attr( $s ); ?>"><?php echo esc_html( $height ); ?> px</label>
 					</td>
 					<td>
-						<label for="<?php echo esc_attr( $s ); ?>"><?php echo $crop; ?> </label>
+						<label for="<?php echo esc_attr( $s ); ?>"><?php echo esc_html( $crop ); ?> </label>
 					</td>
 				</tr>
 			<?php endforeach; ?>
@@ -93,7 +81,7 @@ global $_wp_additional_image_sizes, $_wp_post_type_features;
 			// Display the post types table
 			foreach ( get_post_types( array( 'public' => true ), 'objects' ) as $ptype ) :
 				// Avoid the post_types without post thumbnails feature
-				if ( ! isset( $_wp_post_type_features[ $ptype->name ] ) || ! array_key_exists( 'thumbnail', $_wp_post_type_features[ $ptype->name ] ) || false == $_wp_post_type_features[ $ptype->name ] ) {
+				if ( ! post_type_supports( $ptype->name, 'thumbnail' ) ) {
 					continue;
 				}
 				?>

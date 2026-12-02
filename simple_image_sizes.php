@@ -13,6 +13,7 @@ Domain Path: /languages
 License: GPLv2 or later
 License URI: http://www.gnu.org/licenses/gpl-2.0.html
 Requires PHP: 8.0
+Requires at least: 6.4
 
 Copyright 2011 Nicolas JUEN (njuen@beapi.fr) - Be-API
 
@@ -31,9 +32,7 @@ along with this program; if not, write to the Free Software
 Foundation, Inc., 59 Temple Place, Suite 330, Boston, MA  02111-1307  USA
 */
 
-use Rahe\Simple_Image_Sizes\Admin\Main;
-use Rahe\Simple_Image_Sizes\Admin\Media;
-use Rahe\Simple_Image_Sizes\Admin\Post;
+namespace Rahe\Simple_Image_Sizes;
 
 define( 'SIS_URL', plugin_dir_url( __FILE__ ) );
 define( 'SIS_DIR', plugin_dir_path( __FILE__ ) );
@@ -52,13 +51,14 @@ if ( file_exists( __DIR__ . '/vendor/autoload.php' ) ) {
 	require __DIR__ . '/vendor/autoload.php';
 }
 
-add_action( 'plugins_loaded', 'init_sis' );
-function init_sis() {
-	new Rahe\Simple_Image_Sizes\Main();
+add_action( 'plugins_loaded', __NAMESPACE__ . '\\init_sis' );
+function init_sis(): void {
+	$image_size_definition = new ImageSizeDefinition();
+	new Main( $image_size_definition );
 
 	if ( is_admin() ) {
-		new Main();
-		new Post();
-		new Media();
+		new Admin\Main( $image_size_definition );
+		new Admin\Post();
+		new Admin\Media( $image_size_definition );
 	}
 }

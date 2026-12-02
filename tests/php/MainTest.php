@@ -8,6 +8,7 @@
 namespace Rahe\Simple_Image_Sizes\Tests;
 
 use Rahe\Simple_Image_Sizes\Main;
+use Rahe\Simple_Image_Sizes\ImageSizeDefinition;
 use WP_UnitTestCase;
 
 /**
@@ -15,12 +16,28 @@ use WP_UnitTestCase;
  */
 class MainTest extends WP_UnitTestCase {
 
+	private Main $main;
+
+	public function set_up(): void {
+		parent::set_up();
+		$this->main = new Main( new ImageSizeDefinition() );
+	}
+
+	public function test_registration_uses_injected_crop_conversion(): void {
+		update_option( SIS_OPTION, [ 'sis-positioned-crop' => [ 'w' => 800, 'h' => 600, 'c' => 'left_top' ] ] );
+		$definition = $this->createMock( ImageSizeDefinition::class );
+		$definition->expects( $this->once() )->method( 'to_wordpress_crop' )->with( 'left_top' )->willReturn( [ 'right', 'bottom' ] );
+		$main = new Main( $definition );
+		$main->after_setup_theme();
+		$this->assertSame( [ 'right', 'bottom' ], $this->get_registered_size( 'sis-positioned-crop' )['crop'] );
+	}
+
 	/**
 	 * Image-size slugs registered by a test.
 	 *
 	 * @var string[]
 	 */
-	private $registered_sizes = [
+	private array $registered_sizes = [
 		'sis-hard-crop',
 		'sis-soft-crop',
 		'sis-positioned-crop',
@@ -32,7 +49,7 @@ class MainTest extends WP_UnitTestCase {
 	 *
 	 * @return void
 	 */
-	public function tear_down() {
+	public function tear_down(): void {
 		delete_option( SIS_OPTION );
 
 		foreach ( $this->registered_sizes as $size ) {
@@ -47,10 +64,10 @@ class MainTest extends WP_UnitTestCase {
 	 *
 	 * @return void
 	 */
-	public function test_constructor_registers_initialization_hooks() {
-		$this->assertSame( 1, has_action( 'init', [ Main::class, 'after_setup_theme' ] ) );
-		$this->assertSame( 2, has_action( 'init', [ Main::class, 'init_translation' ] ) );
-		$this->assertSame( 3, has_action( 'init', [ Main::class, 'register_notice_meta' ] ) );
+	public function test_constructor_registers_initialization_hooks(): void {
+		$this->assertSame( 1, has_action( 'init', [ $this->main, 'after_setup_theme' ] ) );
+		$this->assertSame( 2, has_action( 'init', [ $this->main, 'init_translation' ] ) );
+		$this->assertSame( 3, has_action( 'init', [ $this->main, 'register_notice_meta' ] ) );
 	}
 
 	/**
@@ -58,7 +75,7 @@ class MainTest extends WP_UnitTestCase {
 	 *
 	 * @return void
 	 */
-	public function test_after_setup_theme_registers_configured_image_sizes() {
+	public function test_after_setup_theme_registers_configured_image_sizes(): void {
 		update_option(
 			SIS_OPTION,
 			[
@@ -69,7 +86,7 @@ class MainTest extends WP_UnitTestCase {
 			]
 		);
 
-		Main::after_setup_theme();
+		$this->main->after_setup_theme();
 
 		$this->assertSame(
 			[ 'width' => 320, 'height' => 180, 'crop' => true ],
@@ -91,10 +108,10 @@ class MainTest extends WP_UnitTestCase {
 	 *
 	 * @return void
 	 */
-	public function test_after_setup_theme_ignores_invalid_options() {
+	public function test_after_setup_theme_ignores_invalid_options(): void {
 		update_option( SIS_OPTION, 'invalid' );
 
-		Main::after_setup_theme();
+		$this->main->after_setup_theme();
 
 		$this->assertFalse( has_image_size( 'sis-invalid-size' ) );
 	}
@@ -104,8 +121,8 @@ class MainTest extends WP_UnitTestCase {
 	 *
 	 * @return void
 	 */
-	public function test_register_notice_meta_registers_expected_schema() {
-		Main::register_notice_meta();
+	public function test_register_notice_meta_registers_expected_schema(): void {
+		$this->main->register_notice_meta();
 
 		$registered = get_registered_meta_keys( 'user' );
 		$schema     = $registered[ Main::MEDIAPAPA_NOTICE_META_KEY ];
@@ -123,7 +140,7 @@ class MainTest extends WP_UnitTestCase {
 	 * @param string $slug Image-size slug.
 	 * @return array|null
 	 */
-	private function get_registered_size( $slug ) {
+	private function get_registered_size( string $slug ): ?array {
 		global $_wp_additional_image_sizes;
 
 		return isset( $_wp_additional_image_sizes[ $slug ] ) ? $_wp_additional_image_sizes[ $slug ] : null;
