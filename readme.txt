@@ -1,12 +1,14 @@
 === Simple Image Sizes ===
 Contributors: mediapapa, rahe, jaz_on
-Tags: images, image, custom sizes, custom images, thumbnail regenerate, thumbnail, regenerate
-Requires at least: 3.5
+Tags: images, custom sizes, thumbnails, regenerate thumbnails, cropping
+Requires at least: 6.4
 Tested up to: 7.1
 Stable tag: 3.2.6
 Requires PHP: 8.0
 License: GPLv2 or later
 License URI: http://www.gnu.org/licenses/gpl-2.0.html
+
+Create custom image sizes, adjust cropping, and regenerate thumbnails directly from your WordPress Media settings.
 
 == Description ==
 
@@ -29,7 +31,7 @@ This plugin lets you create custom image sizes for your site. Override your them
 [Contribute on GitHub directly.](https://github.com/Rahe/Simple-image-sizes)
 
 == Installation ==
- **PHP 8 required.**
+ **WordPress 6.4+ and PHP 8.0+ required.**
  
 1. Download, unzip and upload to your WordPress plugins directory
 2. Activate the plugin within your WordPress Administration Backend
@@ -49,6 +51,25 @@ Nicolas Juen, the original author, continues to lead maintenance together with t
 
 = How does Simple Image Sizes relate to Mediapapa? =
 Simple Image Sizes focuses on creating and regenerating image sizes. Mediapapa focuses on understanding and organizing your media library (usage, cleanup, duplicates, and related workflows).
+
+== Settings API ==
+
+The custom_image_sizes option is registered in the media group with an object schema and sanitization. WordPress requires manage_options to read or write it through /wp-json/wp/v2/settings or save the media settings form.
+
+The option maps size names to w/h dimensions and optional c (crop), n (label), s (editor insertion), custom and theme flags. Settings and abilities share the image-size field definitions. The sanitizer removes unknown fields and rows containing no declared fields when saving; REST rejects unknown fields and invalid values. A REST update replaces the entire map, so include all definitions to preserve them. Updating the option does not regenerate images or delete files.
+
+== Abilities API ==
+
+On WordPress 6.9+ (or with the Abilities API available), the plugin provides four abilities, all requiring manage_options:
+
+* simple-image-sizes/list-sizes: list native, registered and configured sizes.
+* simple-image-sizes/create-size: create a custom size.
+* simple-image-sizes/update-size: partially update a custom size or override a theme/plugin size.
+* simple-image-sizes/delete-size: delete a custom definition, preserving existing image files.
+
+Creation requires name, width and height. Optional fields: crop (boolean or position such as left_top), label and show_in_editor. Updates preserve omitted fields. At least one dimension must be positive. Native sizes are protected, and theme/plugin overrides cannot be deleted. No automatic regeneration is performed.
+
+The abilities are exposed through the authenticated WordPress Abilities REST API. Older WordPress versions continue working without abilities. See the GitHub README for input/output details and examples.
 
 == Screenshots ==
 
