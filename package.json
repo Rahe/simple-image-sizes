@@ -2,12 +2,12 @@
   "name": "simple-image-sizes",
   "version": "3.2.5",
   "description": "Simple image sizes for WordPress",
-	"authors": [
-		{
-			"name": "njuen",
-			"email": "njuen@beapi.fr"
-		}
-	],
+  "authors": [
+    {
+      "name": "njuen",
+      "email": "njuen@beapi.fr"
+    }
+  ],
   "license": "GPL-2.0",
   "repository": {
     "type": "git",
@@ -21,10 +21,18 @@
     "env:start-tests": "wp-env start --config=./.wp-env.test.json",
     "env:stop-tests": "wp-env stop --config=./.wp-env.test.json",
     "lint:css": "wp-scripts lint-style 'assets/src/css/*.css'",
-    "format": "wp-scripts format ./assets/src",
-    "test:php": "wp-env run cli --config=./.wp-env.test.json --env-cwd=wp-content/plugins/simple-image-sizes/ -- ./vendor/bin/phpunit"
+    "format": "wp-scripts format ./assets/src ./tests/playwright",
+    "test:php": "wp-env run cli --config=./.wp-env.test.json --env-cwd=wp-content/plugins/simple-image-sizes/ -- ./vendor/bin/phpunit",
+    "env:start-e2e": "wp-env start --config=./.wp-env.e2e.json && wp-env run cli --config=./.wp-env.e2e.json -- wp user update admin --user_pass=password",
+    "env:stop-e2e": "wp-env stop --config=./.wp-env.e2e.json",
+    "test:e2e": "playwright test --config tests/playwright/playwright.config.js",
+    "test:e2e-debug": "npm run test:e2e -- --headed",
+    "test:e2e-ui": "npm run test:e2e -- --ui",
+    "lint:e2e": "wp-scripts lint-js tests/playwright"
   },
   "devDependencies": {
+    "@playwright/test": "^1.62.1",
+    "@wordpress/e2e-test-utils-playwright": "^1.53.0",
     "@wordpress/env": "^11.2.0",
     "@wordpress/scripts": "^34.1.0"
   }

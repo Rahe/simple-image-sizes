@@ -174,3 +174,8 @@ coverage/
 _todo
 .todo
 .cursor
+
+# Playwright reports, traces and authenticated browser state.
+/artifacts/
+/playwright-report/
+/test-results/
