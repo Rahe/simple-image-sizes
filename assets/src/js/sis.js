@@ -442,11 +442,10 @@ rahe.sis.sizes = {
 			parent = jQuery( el ).closest( 'tr' ),
 			n = parent.find( 'input[name="image_name"]' ).val(),
 			c = parent.find( 'select.crop' ).val(),
-			s = parent.find( 'input.show' ).val(),
+			s = parent.find( 'input.show' ).prop( 'checked' ),
 			cn = parent.find( 'input.n' ).val(),
 			h = 0,
 			w = 0;
-		s = s == false || s == undefined ? false : true;
 		w = parseInt( parent.find( 'input.w' ).val() );
 		h = parseInt( parent.find( 'input.h' ).val() );
 
@@ -496,7 +495,8 @@ rahe.sis.sizes = {
 					parent.find( 'input.h' ).attr( { base_h: h } );
 					parent.find( 'input.w' ).attr( { base_w: w } );
 					parent.find( 'select.c' ).attr( { base_c: c } );
-					parent.find( 'input.s' ).attr( { base_s: s } );
+					parent.find( 'input.s' ).attr( { base_s: s ? 1 : 0 } );
+					parent.find( 'input.n' ).attr( { base_n: cn } );
 
 					// Add the generated class
 					parent.addClass( classTr );
@@ -628,7 +628,7 @@ rahe.sis.sizes = {
 			h = h_el.val(),
 			w = w_el.val(),
 			c = c_el.val(),
-			s = s_el.val(),
+			s = s_el.prop( 'checked' ),
 			n = n_el.val(),
 			base_h = h_el.attr( 'base_h' ),
 			base_w = w_el.attr( 'base_w' ),
@@ -636,8 +636,7 @@ rahe.sis.sizes = {
 			base_s = s_el.attr( 'base_s' ),
 			base_n = n_el.attr( 'base_n' );
 
-		base_c = base_c == '0' ? false : true;
-		base_s = base_s == '0' ? false : true;
+		base_s = base_s === '1';
 
 		if (
 			h != base_h ||
