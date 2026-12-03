@@ -11,7 +11,9 @@ composer.lock export-ignore
 grumphp.yml export-ignore
 psalm.yml export-ignore
 .wp-env.json export-ignore
-.wp-env.e2e.json export-ignore
+.wp-env.test.json export-ignore
+eslint.config.cjs export-ignore
+.stylelintrc.json export-ignore
 tests/playwright export-ignore
 
 # Do not diff theses fikes

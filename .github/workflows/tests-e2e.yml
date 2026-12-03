@@ -13,7 +13,7 @@ on:
       - 'composer.lock'
       - 'package.json'
       - 'package-lock.json'
-      - '.wp-env.e2e.json'
+      - '.wp-env.test.json'
       - '.github/workflows/tests-e2e.yml'
   push:
     branches: [master]
@@ -40,12 +40,12 @@ jobs:
             core: ''
     env:
       WP_ENV_CORE: ${{ matrix.core }}
-      WP_ENV_PHP_VERSION: '8.2'
+      WP_ENV_PHP_VERSION: '8.1'
     steps:
       - uses: actions/checkout@v5
       - uses: shivammathur/setup-php@v2
         with:
-          php-version: '8.2'
+          php-version: '8.1'
           coverage: none
       - uses: actions/setup-node@v5
         with:
@@ -53,7 +53,6 @@ jobs:
           cache: npm
       - run: composer install --no-interaction --prefer-dist
       - run: npm ci
-      - run: npm run lint:e2e
       - run: npm run build
       - run: npx playwright install --with-deps chromium
       - run: npm run test:e2e
@@ -64,6 +63,6 @@ jobs:
           name: playwright-wordpress-${{ matrix.wordpress }}
           path: artifacts/test-results/
           if-no-files-found: ignore
-      - name: Stop e2e environment
+      - name: Stop test environment
         if: always()
-        run: npm run env:stop-e2e
+        run: npm run env:stop-tests

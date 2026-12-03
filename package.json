@@ -23,12 +23,10 @@
     "lint:css": "wp-scripts lint-style 'assets/src/css/*.css'",
     "format": "wp-scripts format ./assets/src ./tests/playwright",
     "test:php": "wp-env run cli --config=./.wp-env.test.json --env-cwd=wp-content/plugins/simple-image-sizes/ -- ./vendor/bin/phpunit",
-    "env:start-e2e": "wp-env start --config=./.wp-env.e2e.json && wp-env run cli --config=./.wp-env.e2e.json -- wp user update admin --user_pass=password",
-    "env:stop-e2e": "wp-env stop --config=./.wp-env.e2e.json",
     "test:e2e": "playwright test --config tests/playwright/playwright.config.js",
     "test:e2e-debug": "npm run test:e2e -- --headed",
     "test:e2e-ui": "npm run test:e2e -- --ui",
-    "lint:e2e": "wp-scripts lint-js tests/playwright"
+    "lint:js": "wp-scripts lint-js assets/src tests/playwright"
   },
   "devDependencies": {
     "@playwright/test": "^1.62.1",

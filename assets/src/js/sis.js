@@ -256,7 +256,8 @@ rahe.sis.regenerate = {
 						sum = 0,
 						i = 0,
 						ave = 0,
-						time = '';
+						time = '',
+						t = 0;
 
 					// Add the regenerating time to the array
 					self.timeScript.push(
