@@ -2,7 +2,7 @@ import path from 'node:path';
 import { defineConfig } from '@playwright/test';
 import baseConfig from '@wordpress/scripts/config/playwright.config.js';
 
-process.env.WP_BASE_URL ??= 'http://localhost:8890';
+process.env.WP_BASE_URL ??= 'http://localhost:8889';
 
 export default defineConfig( {
 	...baseConfig,

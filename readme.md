@@ -102,7 +102,7 @@ Native sizes are protected. Deletion is limited to custom definitions stored by 
 
 ## Development tests
 
-Run `npm run test:php` for the PHP suite and `npm run test:e2e` for the Playwright browser suite. See [the e2e guide](tests/playwright/README.md) for installation, the dedicated WordPress environment, coverage and debugging commands.
+Run `npm run test:php` for the PHP suite and `npm run test:e2e` for the Playwright browser suite. See [the e2e guide](tests/playwright/README.md) for installation, the shared WordPress test environment, coverage and debugging commands.
 
 ## Screenshots
 
