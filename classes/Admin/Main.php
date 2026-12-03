@@ -1,16 +1,24 @@
 <?php
 namespace Rahe\Simple_Image_Sizes\Admin;
 
+use Rahe\Simple_Image_Sizes\ImageSizeDefinition;
+
 class Main {
 
-	public function __construct() {
-		add_action( 'admin_init', [ __CLASS__, 'register_assets' ] );
+	private ImageSizeDefinition $definition;
+
+	/**
+	 * @param ImageSizeDefinition $definition Shared image-size rules.
+	 */
+	public function __construct( ImageSizeDefinition $definition ) {
+		$this->definition = $definition;
+		add_action( 'admin_init', [ $this, 'register_assets' ] );
 	}
 
 	/**
 	 * Register all the assets for the admin
 	 */
-	public static function register_assets() {
+	public function register_assets(): void {
 		// Add javascript.
 		wp_register_script(
 			'sis_js',
@@ -25,7 +33,7 @@ class Main {
 		);
 
 		// Add javascript translations.
-		wp_localize_script( 'sis_js', 'sis', self::localize_vars() );
+		wp_localize_script( 'sis_js', 'sis', $this->localize_vars() );
 
 		// Add CSS.
 		wp_enqueue_style( 'sis_css', SIS_URL . 'assets/dist/index.css', [], SIS_VERSION );
@@ -39,7 +47,7 @@ class Main {
 	 * @return array
 	 * @author Nicolas Juen
 	 */
-	public static function localize_vars() {
+	public function localize_vars(): array {
 		return array(
 			'reading'            => __( 'Reading attachments...', 'simple-image-sizes' ),
 			'maximumWidth'       => __( 'Maximum width', 'simple-image-sizes' ),
@@ -75,7 +83,7 @@ class Main {
 			 * translators: %s is the number of seconds for the image generation.
 			 */
 			'soloRegenerated'    => __( 'This image has been regenerated in %s seconds', 'simple-image-sizes' ),
-			'crop_positions'     => self::get_available_crop(),
+			'crop_positions'     => $this->get_available_crop(),
 			'regen_one'          => wp_create_nonce( 'regen' ),
 		);
 	}
@@ -89,7 +97,7 @@ class Main {
 	 * @return array
 	 * @author Nicolas Juen
 	 */
-	public static function thumbnail_rebuild( $att_id, $thumbnails = null ) {
+	public static function thumbnail_rebuild( int $att_id, ?array $thumbnails = null ): array {
 		// Time a the beginning.
 		timer_start();
 
@@ -148,7 +156,7 @@ class Main {
 	 *
 	 * @return bool
 	 */
-	public static function add_template() {
+	public static function add_template(): bool {
 		global $pagenow;
 		if ( 'options-media.php' !== $pagenow ) {
 			return false;
@@ -168,72 +176,34 @@ class Main {
 	 *
 	 * @author Nicolas Juen
 	 */
-	public static function get_available_crop() {
-		global $wp_version;
-
-		// Return the only possible.
-		if ( version_compare( $wp_version, '3.9', '<' ) ) {
-			return [];
-		}
-
-		$x = [
-			'left'   => __( 'Left', 'simple-image-sizes' ),
-			'center' => __( 'Center', 'simple-image-sizes' ),
-			'right'  => __( 'Right', 'simple-image-sizes' ),
-		];
-
-		$y = [
-			'top'    => __( 'top', 'simple-image-sizes' ),
-			'center' => __( 'center', 'simple-image-sizes' ),
-			'bottom' => __( 'bottom', 'simple-image-sizes' ),
-		];
-
-		/**
-		 * Base crops
-		 */
-		$crops = [
-			0 => __( 'No', 'simple-image-sizes' ),
-			1 => __( 'Yes', 'simple-image-sizes' ),
-		];
-
-		foreach ( $x as $x_pos => $x_pos_label ) {
-			foreach ( $y as $y_pos => $y_pos_label ) {
-				$crops[ $x_pos . '_' . $y_pos ] = $x_pos_label . ' ' . $y_pos_label;
-			}
-		}
-
-		return $crops;
+	public function get_available_crop(): array {
+		return $this->definition->crop_choices();
 	}
 
 	/**
 	 * Check if the crop is available
 	 *
-	 * @param string $crop_position : the crop position slug.
+	 * @param mixed $crop_position : the crop position slug.
 	 *
 	 * @return bool
 	 * @author Nicolas Juen
 	 */
-	public static function is_crop_position( $crop_position ) {
-		$crops = self::get_available_crop();
+	public function is_crop_position( mixed $crop_position ): bool {
+		$crops = $this->get_available_crop();
 
-		return is_bool( $crop_position ) ? $crop_position : isset( $crops[ $crop_position ] );
+		return is_bool( $crop_position ) ? $crop_position : ( ( is_string( $crop_position ) || is_int( $crop_position ) ) && isset( $crops[ $crop_position ] ) );
 	}
 
 	/**
 	 * Return the crop position label from the slug
 	 *
-	 * @param string $crop_position : the crop position slug.
+	 * @param mixed $crop_position : the crop position slug.
 	 *
 	 * @return string
 	 * @author Nicolas Juen
 	 */
-	public static function get_crop_position_label( $crop_position ) {
-		if ( ! self::is_crop_position( $crop_position ) ) {
-			return '';
-		}
-		$crops = self::get_available_crop();
-
-		return $crops[ $crop_position ];
+	public function get_crop_position_label( mixed $crop_position ): string {
+		return $this->is_crop_position( $crop_position ) ? $this->definition->crop_label( $crop_position ) : '';
 	}
 
 	/**
@@ -246,13 +216,15 @@ class Main {
 	 *
 	 * @param null|array $thumbnails : thumbnails to regenerate, if null all
 	 *
-	 * @return mixed Metadata for attachment.
+	 * @return array Metadata for attachment.
 	 */
-	public static function wp_generate_attachment_metadata_custom( $attachment_id, $file, $thumbnails = null ) {
-		$attachment = get_post( $attachment_id );
-
-		$meta_datas = get_post_meta( $attachment_id, '_wp_attachment_metadata', true );
+	public static function wp_generate_attachment_metadata_custom( int $attachment_id, string $file, ?array $thumbnails = null ): array {
+		$meta_datas = wp_get_attachment_metadata( $attachment_id, true );
 		$metadata   = is_array( $meta_datas ) ? $meta_datas : [];
+
+		if ( ! wp_attachment_is( 'image', $attachment_id ) || ! file_is_displayable_image( $file ) ) {
+			return $metadata;
+		}
 
 		// Preserve attachment-level metadata, including companion files introduced by WordPress 7.1.
 		// A full rebuild should only replace the registered image sub-sizes.
@@ -260,72 +232,43 @@ class Main {
 			unset( $metadata['sizes'] );
 		}
 
-		if ( preg_match( '!^image/!', get_post_mime_type( $attachment ) ) && file_is_displayable_image( $file ) ) {
-			$imagesize                  = getimagesize( $file );
-			$metadata['width']          = $imagesize[0];
-			$metadata['height']         = $imagesize[1];
-			list( $uwidth, $uheight )   = wp_constrain_dimensions( $metadata['width'], $metadata['height'], 128, 96 );
-			$metadata['hwstring_small'] = "height='$uheight' width='$uwidth'";
+		$imagesize                  = getimagesize( $file );
+		$metadata['width']          = $imagesize[0];
+		$metadata['height']         = $imagesize[1];
+		list( $uwidth, $uheight )   = wp_constrain_dimensions( $metadata['width'], $metadata['height'], 128, 96 );
+		$metadata['hwstring_small'] = "height='$uheight' width='$uwidth'";
 
-			// Make the file path relative to the upload dir.
-			$metadata['file'] = _wp_relative_upload_path( $file );
+		// Make the file path relative to the upload dir.
+		$metadata['file'] = _wp_relative_upload_path( $file );
 
-			// make thumbnails and other intermediate sizes.
-			global $_wp_additional_image_sizes;
-			$sizes = [];
+		// Use WordPress's normalized dimensions and preserve positioned crops.
+		$sizes = wp_get_registered_image_subsizes();
 
-			foreach ( get_intermediate_image_sizes() as $s ) {
-				$sizes[ $s ] = [
-					'width'  => '',
-					'height' => '',
-					'crop'   => false,
-				];
-				if ( isset( $_wp_additional_image_sizes[ $s ]['width'] ) ) {
-					$sizes[ $s ]['width'] = intval( $_wp_additional_image_sizes[ $s ]['width'] );
-				} // For theme-added sizes
-				else {
-					$sizes[ $s ]['width'] = get_option( "{$s}_size_w" );
-				} // For default sizes set in options
-				if ( isset( $_wp_additional_image_sizes[ $s ]['height'] ) ) {
-					$sizes[ $s ]['height'] = intval( $_wp_additional_image_sizes[ $s ]['height'] );
-				} // For theme-added sizes
-				else {
-					$sizes[ $s ]['height'] = get_option( "{$s}_size_h" );
-				} // For default sizes set in options
-				if ( isset( $_wp_additional_image_sizes[ $s ]['crop'] ) ) {
-					$sizes[ $s ]['crop'] = intval( $_wp_additional_image_sizes[ $s ]['crop'] );
-				} // For theme-added sizes
-				else {
-					$sizes[ $s ]['crop'] = get_option( "{$s}_crop" );
-				} // For default sizes set in options
-			}
+		$sizes = apply_filters( 'intermediate_image_sizes_advanced', $sizes );
 
-			$sizes = apply_filters( 'intermediate_image_sizes_advanced', $sizes );
-
-			foreach ( $sizes as $size => $size_data ) {
-				if ( isset( $thumbnails ) ) {
-					if ( ! in_array( $size, $thumbnails ) ) {
-						continue;
-					}
-				}
-
-				$resized = image_make_intermediate_size( $file, $size_data['width'], $size_data['height'], $size_data['crop'] );
-
-				if ( isset( $meta_datas['size'][ $size ] ) ) {
-					// Remove the size from the orignal sizes for after work.
-					unset( $meta_datas['size'][ $size ] );
-				}
-
-				if ( $resized ) {
-					$metadata['sizes'][ $size ] = $resized;
+		foreach ( $sizes as $size => $size_data ) {
+			if ( isset( $thumbnails ) ) {
+				if ( ! in_array( $size, $thumbnails ) ) {
+					continue;
 				}
 			}
 
-			// fetch additional metadata from exif/iptc.
-			$image_meta = wp_read_image_metadata( $file );
-			if ( $image_meta ) {
-				$metadata['image_meta'] = $image_meta;
+			$resized = image_make_intermediate_size( $file, $size_data['width'], $size_data['height'], $size_data['crop'] );
+
+			if ( isset( $meta_datas['size'][ $size ] ) ) {
+				// Remove the size from the orignal sizes for after work.
+				unset( $meta_datas['size'][ $size ] );
 			}
+
+			if ( $resized ) {
+				$metadata['sizes'][ $size ] = $resized;
+			}
+		}
+
+		// fetch additional metadata from exif/iptc.
+		$image_meta = wp_read_image_metadata( $file );
+		if ( $image_meta ) {
+			$metadata['image_meta'] = $image_meta;
 		}
 
 		return apply_filters( 'wp_generate_attachment_metadata', $metadata, $attachment_id, 'create' );

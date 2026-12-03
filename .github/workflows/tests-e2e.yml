@@ -1,0 +1,68 @@
+name: Playwright E2E
+
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - 'classes/**'
+      - 'assets/**'
+      - 'templates/**'
+      - 'tests/playwright/**'
+      - 'simple_image_sizes.php'
+      - 'composer.json'
+      - 'composer.lock'
+      - 'package.json'
+      - 'package-lock.json'
+      - '.wp-env.test.json'
+      - '.github/workflows/tests-e2e.yml'
+  push:
+    branches: [master]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  e2e:
+    name: WordPress ${{ matrix.wordpress }} / Chromium
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - wordpress: '6.4'
+            core: 'WordPress/WordPress#6.4'
+          - wordpress: latest
+            core: ''
+    env:
+      WP_ENV_CORE: ${{ matrix.core }}
+      WP_ENV_PHP_VERSION: '8.1'
+    steps:
+      - uses: actions/checkout@v5
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.1'
+          coverage: none
+      - uses: actions/setup-node@v5
+        with:
+          node-version: '20'
+          cache: npm
+      - run: composer install --no-interaction --prefer-dist
+      - run: npm ci
+      - run: npm run build
+      - run: npx playwright install --with-deps chromium
+      - run: npm run test:e2e
+      - name: Upload failure screenshots and traces
+        if: failure()
+        uses: actions/upload-artifact@v5
+        with:
+          name: playwright-wordpress-${{ matrix.wordpress }}
+          path: artifacts/test-results/
+          if-no-files-found: ignore
+      - name: Stop test environment
+        if: always()
+        run: npm run env:stop-tests

@@ -1,13 +1,15 @@
 # Simple Image Sizes
 
 **Contributors:** mediapapa, rahe, jaz_on
-**Tags:** images, image, custom sizes, custom images, thumbnail regenerate, thumbnail, regenerate, cropping
-**Requires at least:** 3.5
+**Tags:** images, custom sizes, thumbnails, regenerate thumbnails, cropping
+**Requires at least:** 6.4
 **Tested up to:** 7.1
 **Stable tag:** 3.2.6
 **Requires PHP:** 8.0
 **License:** GPLv2 or later
 **License URI:** [http://www.gnu.org/licenses/gpl-2.0.html](http://www.gnu.org/licenses/gpl-2.0.html)
+
+Create custom image sizes, adjust cropping, and regenerate thumbnails directly from your WordPress Media settings.
 
 ## Description
 
@@ -31,7 +33,7 @@ This plugin lets you create custom image sizes for your site. Override your them
 
 ## Installation
 
-**PHP 8 required.**
+**WordPress 6.4+ and PHP 8.0+ required.**
 
 1. Download, unzip and upload to your WordPress plugins directory
 2. Activate the plugin within your WordPress Administration Backend
@@ -54,6 +56,53 @@ Nicolas Juen, the original author, continues to lead maintenance together with t
 ### How does Simple Image Sizes relate to Mediapapa?
 
 Simple Image Sizes focuses on creating and regenerating image sizes. Mediapapa focuses on understanding and organizing your media library (usage, cleanup, duplicates, and related workflows).
+
+## Settings API
+
+The plugin requires WordPress 6.4+ and PHP 8.0+. Its `custom_image_sizes` option is registered in the `media` group with an object schema and an empty array as its PHP default. It is available through `/wp-json/wp/v2/settings`; WordPress requires `manage_options` for both reading and writing this endpoint, as well as saving the media settings form.
+
+The option maps size names to objects containing `w` and `h` (nonnegative integers), plus optional `c` (crop boolean, legacy 0/1 flag or crop position), `n` (public label), `s` (editor insertion flag), `custom` and `theme` (ownership flags). REST requests require dimensions and reject unknown fields or invalid values. The sanitizer removes undeclared fields, drops rows containing no declared fields, normalizes form values and strips markup from labels. Invalid top-level PHP input preserves the previous option.
+
+Settings and abilities share one image-size definition for field schemas and crop normalization. The option keeps its existing storage keys and legacy flags; abilities expose descriptive field names and boolean flags. Unknown fields already stored by an older version are removed on the next successful save, without an automatic database migration.
+
+The admin crop choices, size registration and PHP export use the same crop definition. Size discovery and regeneration use WordPress's registered sub-size API. Disabled sizes (both dimensions zero) stay editable in the settings but are omitted from export and regeneration. The bootstrap injects the same definition into the settings, abilities, main plugin and admin controllers; the media controller generates the PHP export directly and passes the definition to its template.
+
+A REST settings update replaces the entire size map. Send all definitions to preserve them, or use the individual abilities for targeted changes. An empty map clears the configured definitions. Updating the option does not regenerate images or delete image files.
+
+## Abilities API
+
+When the WordPress Abilities API is available (WordPress 6.9+), the plugin registers these abilities. Every ability requires `manage_options` and is exposed through the authenticated WordPress Abilities REST API.
+
+| Ability | Purpose | REST method |
+| --- | --- | --- |
+| `simple-image-sizes/list-sizes` | List native, registered and configured sizes | GET |
+| `simple-image-sizes/create-size` | Create a custom size | POST |
+| `simple-image-sizes/update-size` | Partially update a custom size or override a theme/plugin size | POST |
+| `simple-image-sizes/delete-size` | Delete a custom size definition | DELETE |
+
+Creation requires `name`, `width` and `height`. Names must start with a lowercase letter and contain only lowercase letters, digits, underscores or hyphens (64 characters maximum). Dimensions are nonnegative integers; at least one must be positive. Optional fields are `crop` (boolean or a position such as `left_top`), `label` and `show_in_editor`. Defaults are no crop, the size name as label and no editor insertion visibility. Updates require `name` and preserve omitted fields.
+
+Each size response contains `name`, `width`, `height`, `crop`, `label`, `show_in_editor` and `source` (`core`, `registered`, `custom` or `override`). Listing returns an array of these objects. Deletion returns `name` and `deleted`. `show_in_editor` reflects the plugin's setting for adding the size to the media insertion dropdown.
+
+```php
+$result = wp_get_ability( 'simple-image-sizes/create-size' )->execute( [
+    'name'           => 'card',
+    'width'          => 640,
+    'height'         => 480,
+    'crop'           => 'center_center',
+    'label'          => 'Card',
+    'show_in_editor' => true,
+] );
+// Check is_wp_error( $result ) before using the returned size.
+```
+
+REST execution uses `/wp-json/wp-abilities/v1/abilities/{ability-name}/run`. POST requests send a JSON body containing `input`. DELETE requests pass `input[name]` as a query parameter. Listing needs no input. Use WordPress-supported authentication, such as an application password over HTTPS.
+
+Native sizes are protected. Deletion is limited to custom definitions stored by the plugin; it cannot remove a theme/plugin override. Changes apply immediately and persist in Settings > Media. No ability regenerates images or deletes existing files; regenerate existing thumbnails separately. Older WordPress versions continue to work without registering abilities.
+
+## Development tests
+
+Run `npm run test:php` for the PHP suite and `npm run test:e2e` for the Playwright browser suite. See [the e2e guide](tests/playwright/README.md) for installation, the shared WordPress test environment, coverage and debugging commands.
 
 ## Screenshots
 

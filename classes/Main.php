@@ -4,15 +4,21 @@ namespace Rahe\Simple_Image_Sizes;
 class Main {
 	public const MEDIAPAPA_NOTICE_META_KEY = 'sis_mediapapa_notice_dismissed_version';
 
-	public function __construct() {
+	private ImageSizeDefinition $definition;
+
+	/**
+	 * @param ImageSizeDefinition $definition Shared image-size rules.
+	 */
+	public function __construct( ImageSizeDefinition $definition ) {
+		$this->definition = $definition;
 		// Make new image sizes.
-		add_action( 'init', [ __CLASS__, 'after_setup_theme' ], 1 );
+		add_action( 'init', [ $this, 'after_setup_theme' ], 1 );
 
 		// Add translation.
-		add_action( 'init', [ __CLASS__, 'init_translation' ], 2 );
+		add_action( 'init', [ $this, 'init_translation' ], 2 );
 
 		// Register plugin metadata.
-		add_action( 'init', [ __CLASS__, 'register_notice_meta' ], 3 );
+		add_action( 'init', [ $this, 'register_notice_meta' ], 3 );
 	}
 
 	/**
@@ -20,7 +26,7 @@ class Main {
 	 *
 	 * @return void
 	 */
-	public static function register_notice_meta() {
+	public function register_notice_meta(): void {
 		register_meta(
 			'user',
 			self::MEDIAPAPA_NOTICE_META_KEY,
@@ -42,7 +48,7 @@ class Main {
 	 * @return void
 	 * @author Nicolas Juen
 	 */
-	public static function after_setup_theme() {
+	public function after_setup_theme(): void {
 		// Get initial options.
 		$sizes = get_option( SIS_OPTION, [] );
 
@@ -53,17 +59,11 @@ class Main {
 
 		// Set the new sizes.
 		foreach ( $sizes as $name => $size ) {
-			if ( empty( $size ) || ! isset( $size['w'] ) || ! isset( $size['h'] ) ) {
+			if ( ! isset( $size['w'], $size['h'] ) || empty( $size ) ) {
 				continue;
 			}
 
-			$crop = ( isset( $size['c'] ) && ! empty( $size['c'] ) ) ? $size['c'] : false;
-
-			if ( is_bool( $crop ) || is_numeric( $crop ) ) {
-				$crop = ( 0 === absint( $crop ) ) ? false : true;
-			} elseif ( is_string( $crop ) ) {
-				$crop = explode( '_', $crop );
-			}
+			$crop = $this->definition->to_wordpress_crop( $size['c'] ?? false );
 
 			// Add the images sizes.
 			add_image_size( $name, $size['w'], $size['h'], $crop );
@@ -76,7 +76,7 @@ class Main {
 	 * @return void
 	 * @author Nicolas Juen
 	 */
-	public static function init_translation() {
+	public function init_translation(): void {
 		load_plugin_textdomain( 'simple-image-sizes', false, basename( rtrim( SIS_DIR, '/' ) ) . '/languages' );
 	}
 }

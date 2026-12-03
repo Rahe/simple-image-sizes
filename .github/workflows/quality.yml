@@ -1,4 +1,4 @@
-name: PHP Quality Checks
+name: Quality Checks
 
 on:
   pull_request:
@@ -57,3 +57,26 @@ jobs:
       - name: Add PHP CodeSniffer annotations
         if: ${{ always() && github.event_name == 'pull_request' && steps.phpcs.outcome == 'failure' }}
         run: cs2pr ./phpcs-report.xml
+
+  js:
+    name: Lint JS and CSS
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout project
+        uses: actions/checkout@v5
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v5
+        with:
+          node-version: '20'
+          cache: npm
+
+      - name: Install Node.js dependencies
+        run: npm ci
+
+      - name: Lint JavaScript
+        run: npm run lint:js
+
+      - name: Lint CSS
+        run: npm run lint:css

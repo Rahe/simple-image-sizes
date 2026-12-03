@@ -9,6 +9,7 @@ namespace Rahe\Simple_Image_Sizes\Tests\Admin;
 
 use Rahe\Simple_Image_Sizes\Admin\Media;
 use Rahe\Simple_Image_Sizes\Main;
+use Rahe\Simple_Image_Sizes\ImageSizeDefinition;
 use WP_UnitTestCase;
 
 /**
@@ -16,20 +17,65 @@ use WP_UnitTestCase;
  */
 class MediaTest extends WP_UnitTestCase {
 
+	private Media $media;
+
+	public function test_regeneration_template_uses_injected_crop_labels(): void {
+		$definition = $this->createMock( ImageSizeDefinition::class );
+		$definition->expects( $this->atLeastOnce() )->method( 'crop_label' )->willReturn( 'Injected crop label' );
+		$media = new Media( $definition );
+		ob_start();
+		$media->thumbnailRegenerate();
+		$output = ob_get_clean();
+		$this->assertStringContainsString( 'Injected crop label', $output );
+	}
+
+	public function test_disabled_sizes_remain_editable_in_media_settings(): void {
+		add_image_size( 'sis-test-disabled', 0, 0 );
+		try {
+			$this->media->init();
+			$fields = $GLOBALS['wp_settings_fields']['media']['default'];
+			$this->assertArrayHasKey( 'image_size_sis-test-disabled', $fields );
+			$this->assertSame( 0, $fields['image_size_sis-test-disabled']['args']['width'] );
+			$this->assertSame( 0, $fields['image_size_sis-test-disabled']['args']['height'] );
+		} finally {
+			remove_image_size( 'sis-test-disabled' );
+		}
+	}
+
+	public function test_settings_fields_preserve_positioned_crop(): void {
+		add_image_size( 'sis-test-position', 400, 300, [ 'left', 'top' ] );
+		try {
+			$this->media->init();
+			$this->assertSame( 'left_top', $GLOBALS['wp_settings_fields']['media']['default']['image_size_sis-test-position']['args']['c'] );
+		} finally {
+			remove_image_size( 'sis-test-position' );
+		}
+	}
+
+	public function test_media_form_keeps_an_explicit_false_crop_override(): void {
+		update_option( SIS_OPTION, [ 'sis-test-position' => [ 'w' => 400, 'h' => 300, 'c' => false ] ] );
+		ob_start();
+		$this->media->image_sizes( [ 'name' => 'sis-test-position', 'width' => 400, 'height' => 300, 'c' => true ] );
+		$output = ob_get_clean();
+		$this->assertMatchesRegularExpression( '/<option\s+selected=[\'"]selected[\'"]\s+value="0"/', $output );
+	}
+
 	/**
 	 * Administrator used by notice tests.
 	 *
 	 * @var int
 	 */
-	private $administrator_id;
+	private int $administrator_id;
 
 	/**
 	 * Prepare an administrator and the plugins screen.
 	 *
 	 * @return void
 	 */
-	public function set_up() {
+	public function set_up(): void {
 		parent::set_up();
+		$definition = new ImageSizeDefinition();
+		$this->media = new Media( $definition );
 
 		$this->administrator_id = self::factory()->user->create( [ 'role' => 'administrator' ] );
 		wp_set_current_user( $this->administrator_id );
@@ -41,7 +87,7 @@ class MediaTest extends WP_UnitTestCase {
 	 *
 	 * @return void
 	 */
-	public function tear_down() {
+	public function tear_down(): void {
 		remove_all_filters( 'sis_mediapapa_notice_cta_url' );
 		remove_all_filters( 'sis_mediapapa_plugin_bootstrap_paths' );
 		delete_user_meta( $this->administrator_id, Main::MEDIAPAPA_NOTICE_META_KEY );
@@ -57,7 +103,7 @@ class MediaTest extends WP_UnitTestCase {
 	 *
 	 * @return void
 	 */
-	public function test_add_settings_link_targets_simple_image_sizes() {
+	public function test_add_settings_link_targets_simple_image_sizes(): void {
 		$links  = [ '<a href="#">Deactivate</a>' ];
 		$result = Media::add_settings_link( $links, 'simple-image-sizes/simple_image_sizes.php' );
 
@@ -72,7 +118,7 @@ class MediaTest extends WP_UnitTestCase {
 	 *
 	 * @return void
 	 */
-	public function test_render_mediapapa_notice_for_eligible_administrator() {
+	public function test_render_mediapapa_notice_for_eligible_administrator(): void {
 		ob_start();
 		Media::render_mediapapa_notice();
 		$output = ob_get_clean();
@@ -88,7 +134,7 @@ class MediaTest extends WP_UnitTestCase {
 	 *
 	 * @return void
 	 */
-	public function test_render_mediapapa_notice_hides_currently_dismissed_version() {
+	public function test_render_mediapapa_notice_hides_currently_dismissed_version(): void {
 		update_user_meta( $this->administrator_id, Main::MEDIAPAPA_NOTICE_META_KEY, SIS_VERSION );
 
 		ob_start();
@@ -103,7 +149,7 @@ class MediaTest extends WP_UnitTestCase {
 	 *
 	 * @return void
 	 */
-	public function test_render_mediapapa_notice_checks_screen_and_capability() {
+	public function test_render_mediapapa_notice_checks_screen_and_capability(): void {
 		set_current_screen( 'upload' );
 
 		ob_start();
@@ -126,7 +172,7 @@ class MediaTest extends WP_UnitTestCase {
 	 *
 	 * @return void
 	 */
-	public function test_render_mediapapa_notice_hides_when_family_plugin_is_active() {
+	public function test_render_mediapapa_notice_hides_when_family_plugin_is_active(): void {
 		update_option( 'active_plugins', [ 'simple-image-sizes/simple_image_sizes.php' ] );
 		add_filter(
 			'sis_mediapapa_plugin_bootstrap_paths',
@@ -147,7 +193,7 @@ class MediaTest extends WP_UnitTestCase {
 	 *
 	 * @return void
 	 */
-	public function test_enqueue_notice_dismiss_adds_inline_ajax_request() {
+	public function test_enqueue_notice_dismiss_adds_inline_ajax_request(): void {
 		Media::enqueue_notice_dismiss( 'plugins.php' );
 
 		$inline_scripts = wp_scripts()->get_data( 'sis_mediapapa_notice', 'after' );

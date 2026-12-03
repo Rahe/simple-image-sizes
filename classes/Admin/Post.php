@@ -1,27 +1,30 @@
 <?php
 namespace Rahe\Simple_Image_Sizes\Admin;
 
+use WP_Post;
+use Rahe\Simple_Image_Sizes\Admin\Main;
+
 class Post {
 	public function __construct() {
 
-		add_filter( 'image_size_names_choose', [ __CLASS__, 'add_thumbnail_name' ] );
+		add_filter( 'image_size_names_choose', [ $this, 'add_thumbnail_name' ] );
 
-		add_action( 'admin_enqueue_scripts', [ __CLASS__, 'enqueue_assets' ], 11 );
+		add_action( 'admin_enqueue_scripts', [ $this, 'enqueue_assets' ], 11 );
 
 		// Rebuilt the image.
-		add_action( 'wp_ajax_sis_rebuild_image', [ __CLASS__, 'a_thumbnail_rebuild' ] );
+		add_action( 'wp_ajax_sis_rebuild_image', [ $this, 'a_thumbnail_rebuild' ] );
 
 		// Rebuild featured.
-		add_action( 'wp_ajax_sis_rebuild_featured', [ __CLASS__, 'a_featured_rebuild' ] );
+		add_action( 'wp_ajax_sis_rebuild_featured', [ $this, 'a_featured_rebuild' ] );
 
 		// Add action in media row quick actions.
-		add_filter( 'media_row_actions', [ __CLASS__, 'add_actions_list' ], 10, 2 );
+		add_filter( 'media_row_actions', [ $this, 'add_actions_list' ], 10, 2 );
 
 		// Add filter for the Media single.
-		add_filter( 'attachment_fields_to_edit', [ __CLASS__, 'add_field_regenerate' ], 9, 2 );
+		add_filter( 'attachment_fields_to_edit', [ $this, 'add_field_regenerate' ], 9, 2 );
 
 		// Media regenerate on admin featured.
-		add_filter( 'admin_post_thumbnail_html', [ __CLASS__, 'admin_post_thumbnail_html' ], 10, 2 );
+		add_filter( 'admin_post_thumbnail_html', [ $this, 'admin_post_thumbnail_html' ], 10, 2 );
 	}
 
 	/**
@@ -32,7 +35,7 @@ class Post {
 	 *
 	 * @return string
 	 */
-	public static function admin_post_thumbnail_html( $content, $ID ) {
+	public function admin_post_thumbnail_html( string $content, int $ID ): string {
 		/**
 		 * Allow to not display the regenerate image link
 		 */
@@ -43,7 +46,12 @@ class Post {
 		/**
 		 * Do not display if post_Type does not support it
 		 */
-		if ( false === post_type_supports( get_post_type(), 'thumbnail' ) ) {
+		if ( ! current_user_can( 'edit_post', $ID ) || ! post_type_supports( get_post_type( $ID ), 'thumbnail' ) ) {
+			return $content;
+		}
+
+		$attachment_id = (int) get_post_thumbnail_id( $ID );
+		if ( $attachment_id && ( ! wp_attachment_is( 'image', $attachment_id ) || ! current_user_can( 'edit_post', $attachment_id ) ) ) {
 			return $content;
 		}
 
@@ -61,25 +69,26 @@ class Post {
 	/**
 	 * Rebuild the image size of a content featured image
 	 */
-	public static function a_featured_rebuild() {
-		// Get the nonce.
-		$nonce = isset( $_POST['nonce'] ) ? $_POST['nonce'] : '';
+	public function a_featured_rebuild(): void {
 
 		// Get the thumbnails.
-		$id = isset( $_POST['id'] ) ? (int) $_POST['id'] : null;
+		$id = isset( $_POST['id'] ) && is_scalar( $_POST['id'] ) ? absint( $_POST['id'] ) : 0;
 
 		// Check the nonce and capability on the post.
-		if ( ! wp_verify_nonce( $nonce, 'sis-regenerate-featured-' . $id ) || ! current_user_can( 'edit_post', $id ) ) {
+		if ( ! $id || ! check_ajax_referer( 'sis-regenerate-featured-' . $id, 'nonce', false ) || ! current_user_can( 'edit_post', $id ) ) {
 			wp_send_json( [ 'error' => __( 'Trying to cheat?', 'simple-image-sizes' ) ] );
 		}
 
-		$attachment_id = get_post_thumbnail_id( $id );
+		$attachment_id = (int) get_post_thumbnail_id( $id );
 
-		if ( ! has_post_thumbnail( $id ) || is_null( $attachment_id ) ) {
+		if ( ! $attachment_id || ! wp_attachment_is( 'image', $attachment_id ) ) {
 			wp_send_json( [ 'error' => __( 'There is no media attached to this content.', 'simple-image-sizes' ) ] );
 		}
 
-		// Get the id.
+		if ( ! current_user_can( 'edit_post', $attachment_id ) ) {
+			wp_send_json( [ 'error' => __( 'Trying to cheat?', 'simple-image-sizes' ) ] );
+		}
+
 		wp_send_json( Main::thumbnail_rebuild( $attachment_id ) );
 	}
 
@@ -92,27 +101,32 @@ class Post {
 	 *
 	 * @author Nicolas Juen
 	 */
-	public static function enqueue_assets( $hook_suffix = '' ) {
-		if ( ! isset( $hook_suffix ) || empty( $hook_suffix ) ) {
+	public function enqueue_assets( string $hook_suffix = '' ): void {
+		if ( '' === $hook_suffix ) {
 			return;
 		}
 
 		/**
 		 * Enqueue the assets for the featured image only on the edit pages and the post types that supports it
 		 */
-		if ( in_array( $hook_suffix, [ 'post-new.php', 'post.php' ] ) ) {
-			if ( post_type_supports( get_post_type( get_post() ), 'thumbnail' ) ) {
+		if ( in_array(
+			$hook_suffix,
+			[
+				'post-new.php',
+				'post.php',
+			],
+			true
+		) && post_type_supports( get_post_type( get_post() ), 'thumbnail' ) ) {
 				// Add javascript.
 				wp_enqueue_script( 'sis_js' );
-			}
 		}
 
-		if ( 'upload.php' === $hook_suffix || ( 'post.php' === $hook_suffix && isset( $_GET['post'] ) && isset( $_GET['action'] ) && 'edit' == $_GET['action'] ) ) {
+		if ( 'upload.php' === $hook_suffix || ( 'post.php' === $hook_suffix && isset( $_GET['post'] ) && isset( $_GET['action'] ) && 'edit' === $_GET['action'] ) ) {
 			// Add javascript.
 			wp_enqueue_script( 'sis_js' );
 
 			// Add underscore template.
-			add_action( 'admin_footer', [ 'Rahe\Simple_Image_Sizes\Admin\Main', 'add_template' ] );
+			add_action( 'admin_footer', [ Main::class, 'add_template' ] );
 		}
 	}
 
@@ -123,22 +137,23 @@ class Post {
 	 * @return void
 	 * @author Nicolas Juen
 	 */
-	public static function a_thumbnail_rebuild() {
-		// Get the nonce.
-		$nonce = isset( $_POST['nonce'] ) ? $_POST['nonce'] : '';
+	public function a_thumbnail_rebuild(): void {
 
 		// Get the thumbnails.
-		$thumbnails = isset( $_POST['thumbnails'] ) ? $_POST['thumbnails'] : null;
+		$thumbnails = $_POST['thumbnails'] ?? null;
 
 		// Check the nonce.
-		if ( ! wp_verify_nonce( $nonce, 'regen' ) ) {
+		if ( ! check_ajax_referer( 'regen', 'nonce', false ) ) {
 			wp_send_json( [ 'error' => __( 'Trying to cheat?', 'simple-image-sizes' ) ] );
 		}
 
 		// Get the id.
-		$id = isset( $_POST['id'] ) ? (int) $_POST['id'] : 0;
-		if ( ! $id || ! wp_attachment_is_image( $id ) || ! current_user_can( 'edit_post', $id ) ) {
+		$id = isset( $_POST['id'] ) && is_scalar( $_POST['id'] ) ? absint( $_POST['id'] ) : 0;
+		if ( ! $id || ! wp_attachment_is( 'image', $id ) || ! current_user_can( 'edit_post', $id ) ) {
 			wp_send_json( [ 'error' => __( 'Trying to cheat?', 'simple-image-sizes' ) ] );
+		}
+		if ( null !== $thumbnails && ! is_array( $thumbnails ) ) {
+			wp_send_json( [ 'error' => __( 'Invalid image-size selection.', 'simple-image-sizes' ) ] );
 		}
 		wp_send_json( Main::thumbnail_rebuild( $id, $thumbnails ) );
 	}
@@ -155,58 +170,18 @@ class Post {
 	 * @author Nicolas Juen
 	 * @author radeno based on this post : http://www.wpmayor.com/wordpress-hacks/how-to-add-custom-image-sizes-to-wordpress-uploader/
 	 */
-	public static function add_thumbnail_name( array $sizes ) {
-		// Get options.
+	public function add_thumbnail_name( array $sizes ): array {
 		$sizes_custom = get_option( SIS_OPTION, [] );
-
-		// init size array.
-		$add_sizes = [];
-
-		// check there is custom sizes.
-		if ( is_array( $sizes_custom ) && ! empty( $sizes_custom ) ) {
-			foreach ( $sizes_custom as $key => $value ) {
-				// If we show this size in the admin.
-				if ( ! isset( $value['s'] ) || 1 !== (int) $value['s'] ) {
-					continue;
-				}
-				$add_sizes[ $key ] = self::get_thumbnail_name( $key );
+		if ( ! is_array( $sizes_custom ) ) {
+			return $sizes;
+		}
+		foreach ( $sizes_custom as $name => $size ) {
+			if ( ! is_array( $size ) || 1 !== (int) ( $size['s'] ?? 0 ) ) {
+				continue;
 			}
+			$sizes[ $name ] = ! empty( $size['n'] ) && is_string( $size['n'] ) ? $size['n'] : (string) $name;
 		}
-
-		// Merge the two array.
-		$new_sizes = array_merge( $sizes, $add_sizes );
-
-		// Add new size.
-		return $new_sizes;
-	}
-
-	/**
-	 * Get a thumbnail name from its slug
-	 *
-	 * @access private
-	 *
-	 * @param string $thumbnail_slug : the slug of the thumbnail.
-	 *
-	 * @return string
-	 * @since 2.3
-	 * @author Nicolas Juen
-	 */
-	private static function get_thumbnail_name( $thumbnail_slug = '' ) {
-
-		// get the options.
-		$sizes_custom = get_option( SIS_OPTION );
-
-		if ( ! isset( $sizes_custom[ $thumbnail_slug ] ) ) {
-			// return slug if not found.
-			return $thumbnail_slug;
-		}
-
-		// If the name exists return it, slug by default.
-		if ( isset( $sizes_custom[ $thumbnail_slug ]['n'] ) && ! empty( $sizes_custom[ $thumbnail_slug ]['n'] ) ) {
-			return $sizes_custom[ $thumbnail_slug ]['n'];
-		}
-
-		return $thumbnail_slug;
+		return $sizes;
 	}
 
 
@@ -222,13 +197,11 @@ class Post {
 	 * @return array  $actions
 	 * @author Nicolas Juen
 	 */
-	public static function add_actions_list( $actions, $object ) {
-		if ( ! wp_attachment_is_image( $object->ID ) ) {
+	public function add_actions_list( array $actions, WP_Post $object ): array {
+		if ( ! wp_attachment_is( 'image', $object ) || ! current_user_can( 'edit_post', $object->ID ) ) {
 			return $actions;
 		}
-		if ( ! current_user_can( 'edit_post', $object->ID ) ) {
-			return $actions;
-		}
+
 		// Add action for regeneration.
 		$actions['sis-regenerate'] = sprintf( "<a href='#' data-id='%s' class='sis-regenerate-one'>%s</a>", esc_attr( $object->ID ), esc_html__( 'Regenerate thumbnails', 'simple-image-sizes' ) );
 
@@ -249,12 +222,9 @@ class Post {
 	 * @since 2.3.1
 	 * @author Nicolas Juen
 	 */
-	public static function add_field_regenerate( $fields, $post ) {
+	public function add_field_regenerate( array $fields, WP_Post $post ): array {
 		// Check this is an image.
-		if ( false === strpos( $post->post_mime_type, 'image' ) ) {
-			return $fields;
-		}
-		if ( ! current_user_can( 'edit_post', $post->ID ) ) {
+		if ( ! wp_attachment_is( 'image', $post ) || ! current_user_can( 'edit_post', $post->ID ) ) {
 			return $fields;
 		}
 
